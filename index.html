@@ -424,19 +424,24 @@ function bar(){const s=sums(D),n=D.lines.length;$('bar').hidden=!n||$('s-gia').h
 
 /* ---- bảng giá ---- */
 function drawP(){drawTh();const f=document.activeElement?.dataset?.n,fv=f&&document.activeElement.value,q=$('q').value.trim(),r=prods.filter(p=>hit([p.name,p.active,p.code,p.maker,p.company,p.group,p.note].join(' '),q));
+ $('bfree').textContent=me.owner?'Thêm hàng mới vào bảng giá':'Thêm món ngoài bảng giá';
  $('cnt').textContent=prods.length?(q?r.length+' / ':'')+prods.length+' mặt hàng':'';$('bcsv').hidden=!prods.length;
  $('cos').innerHTML=[...new Set(prods.map(p=>p.company).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('');
  $('plist').innerHTML=r.map(p=>{const l=D.lines.find(x=>x.pid===p.id);return`<li class="it"><button class="open" data-edit="${esc(p.id)}" ${me.owner?`aria-label="Sửa ${esc(p.name)}"`:'disabled'}><b>${esc(p.name)}</b>${p.promo?`<br><span class="km">${esc(p.promo)}</span>`:''}<br><span class="soft">${p.active?esc(p.active)+'<br>':''}${p.spec?esc(p.spec)+'. ':''}${p.pack?`1 thùng = ${fmt(p.pack)} ${esc(p.unit)}, ${vnd(p.pack*p.price)}/thùng`:''}${p.maker||p.company?'<br>'+esc([p.maker,p.company].filter(Boolean).join(', ')):''}${p.note?'<br>'+esc(p.note):''}</span></button><span class="pr">${vnd(p.price)}<small>một ${esc(p.unit)}</small></span>${l?`<span class="q add"><button data-step="-1" data-id="${esc(p.id)}" aria-label="Bớt một ${esc(p.name)}">−</button><input data-n="${esc(p.id)}" inputmode="numeric" autocomplete="off" value="${l.qty}" aria-label="Số lượng ${esc(p.name)} trong hóa đơn"><button data-step="1" data-id="${esc(p.id)}" aria-label="Thêm một ${esc(p.name)}">+</button></span>`:`<button class="add" data-add="${esc(p.id)}">Thêm vào hóa đơn</button>`}</li>`}).join('')
  ||(!ready.p?'':prods.length?'<li class="empty"><p>Không có mặt hàng nào khớp. Thử gõ ít chữ hơn.</p></li>':'<li class="empty"><h2>Chưa có mặt hàng nào</h2><p>Chủ cửa hàng bấm “Thêm hàng” để nhập từng món, “Nhập từ Excel” để dán cả danh sách, hoặc gõ thẳng vào trang HangHoa trong Google Sheets.</p></li>');
  if(f){const n=qtyBox(f);if(n){n.focus();n.value=fv;n.setSelectionRange(fv.length,fv.length)}}}
 const qtyBox=id=>[...document.querySelectorAll('[data-n]')].find(x=>x.dataset.n===id),lineOf=id=>D.lines.find(l=>l.pid===id);
-function openP(p){editP=p?.id||null;$('pdt').textContent=p?'Sửa mặt hàng':'Thêm hàng';$('pn').value=p?p.name:'';$('pu').value=p?p.unit:mem.get('unit')||'hộp';$('pp').value=p?fmt(p.price):'';$('pk').value=p?.pack?fmt(p.pack):'';$('pt').value=p?.note||'';if(p?.type&&![...$('xtype').options].some(o=>o.value===p.type))$('xtype').add(new Option(p.type));for(const k of EXTRA)$('x'+k).value=p?.[k]||'';$('pdel').hidden=!p;$('pmore').hidden=!!p;if(!$('pd').open)$('pd').showModal();$('pn').focus()}
+/* toInv: mở từ trang Lập hóa đơn. Lưu xong thì món mới vào bảng giá và vào hóa đơn đang soạn. */
+let toInv=false;
+function openP(p,inv,name){toInv=!!inv;editP=p?.id||null;$('pdt').textContent=p?'Sửa mặt hàng':inv?'Thêm hàng mới vào bảng giá':'Thêm hàng';$('pn').value=p?p.name:name||'';$('pu').value=p?p.unit:mem.get('unit')||'hộp';$('pp').value=p?fmt(p.price):'';$('pk').value=p?.pack?fmt(p.pack):'';$('pt').value=p?.note||'';if(p?.type&&![...$('xtype').options].some(o=>o.value===p.type))$('xtype').add(new Option(p.type));for(const k of EXTRA)$('x'+k).value=p?.[k]||'';$('pdel').hidden=!p;$('pmore').hidden=!!p||toInv;if(!$('pd').open)$('pd').showModal();$('pn').focus()}
 $('badd').onclick=()=>openP();
 $('pf').onsubmit=async e=>{e.preventDefault();if(busy)return;const more=e.submitter?.value==='more',name=$('pn').value.trim(),price=num($('pp').value);
  if(!name||!price)return toast('Cần có tên hàng và giá.');
  const co=$('xcompany').value.trim(),same=prods.find(p=>p.id!==editP&&fold(p.name)===fold(name)&&fold(p.company)===fold(co));if(same)return toast('“'+same.name+'” đã có trong bảng giá.');
  busy=true;const d={name,unit:$('pu').value.trim()||'hộp',price,pack:num($('pk').value),note:$('pt').value.trim(),...Object.fromEntries(EXTRA.map(k=>[k,$('x'+k).value.trim()]))};mem.set('unit',d.unit);
- const ok=await put('products/'+(editP||newId()),d);busy=false;if(!ok)return;toast('Đã lưu '+name);more?openP():$('pd').close()};
+ const ok=await put('products/'+(editP||newId()),d);busy=false;if(!ok)return;
+ if(toInv){toInv=false;$('pd').close();addLine(ok.id);$('aq').value='';sug();return toast('Đã lưu '+name+' vào bảng giá và thêm vào hóa đơn')}
+ toast('Đã lưu '+name);more?openP():$('pd').close()};
 $('pdel').onclick=async()=>{const p=prods.find(x=>x.id===editP);$('pd').close();if(!p)return;const{id,...d}=p;if(await put('products/'+id,null))toast('Đã xóa '+p.name,()=>put('products/'+id,d))};
 $('q').oninput=drawP;
 /* Số lượng nhập ngay ở bảng giá: gõ số bất kỳ, để trống thì giữ số cũ, gõ 0 hoặc bớt hết thì bỏ món khỏi hóa đơn. */
@@ -525,7 +530,7 @@ $('lines').onclick=e=>{const r=e.target.closest('.ln');if(!r)return;const i=+r.d
 function dropLine(i){const l=D.lines[i],was=D;D.lines.splice(i,1);drawL();drawP();toast('Đã bỏ '+(l.name||'món'),()=>{if(D===was){D.lines.splice(i,0,l);drawL();drawP()}})}
 $('lines').addEventListener('change',e=>{if(e.target.dataset.f==='qty')e.target.value=D.lines[e.target.closest('.ln').dataset.i].qty;drawP()});
 $('lines').addEventListener('focusout',e=>{if(e.target.dataset.f==='box')setTimeout(()=>D.lines.forEach(boxes))});
-$('bfree').onclick=()=>{D.lines.push({pid:null,name:'',unit:'hộp',qty:1,list:0,sell:0});drawL();$('fn'+(D.lines.length-1)).focus()};
+$('bfree').onclick=()=>{if(me.owner)return openP(null,true,$('aq').value.trim());D.lines.push({pid:null,name:'',unit:'hộp',qty:1,list:0,sell:0});drawL();$('fn'+(D.lines.length-1)).focus()};
 function sug(){const q=$('aq').value.trim(),r=q?prods.filter(p=>hit([p.name,p.active,p.code,p.company].join(' '),q)).sort((a,b)=>hit(b.name,q)-hit(a.name,q)).slice(0,8):[];$('sug').hidden=!q;$('sug').innerHTML=r.map(p=>`<li><button data-add="${esc(p.id)}"><span>${esc(p.name)}</span><b>${vnd(p.price)}</b></button></li>`).join('')||'<li style="padding:10px 12px">Không tìm thấy</li>'}
 $('aq').oninput=sug;
 $('aq').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('sug').querySelector('button')?.click()}};
