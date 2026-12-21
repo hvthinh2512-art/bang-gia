@@ -593,8 +593,9 @@ function pages(v,sz){const shop=v.shop||{},K=10,[W,H,M,F]=sz==='A4'?[210,297,15,
  if(out.length>1)out.forEach((e,i)=>{c=e.getContext('2d');t(`Trang ${i+1}/${out.length}`,R,H-M*.5,{a:'right',s:F*.85})});
  return out}
 /* Phiếu cho máy in nhiệt khổ 58mm (POS-58): một dải dài liền, chữ đen thuần, không nền xám.
-   Vùng in thật của giấy 58mm chỉ khoảng 48mm nên chừa 5mm mỗi bên. Xếp chỗ trước rồi mới vẽ để biết chiều dài phiếu. */
-const RK=8,RW=58;
+   Vùng in thật của giấy 58mm chỉ khoảng 48mm nên chừa 5mm mỗi bên.
+   Máy in bỏ qua phần trắng cuối phiếu nên dòng cuối dừng ngay đầu in, còn kẹt dưới lưỡi xé. Một chấm nhỏ ở đáy buộc máy đẩy giấy thêm FEED mm. Xếp chỗ trước rồi mới vẽ để biết chiều dài phiếu. */
+const RK=8,RW=58,FEED=18;
 function receipt(v){const K=RK,W=RW,M=5,R=W-M,F=2.9,L=F*1.4,shop=v.shop||{},ops=[],m=document.createElement('canvas').getContext('2d');let y=3+F;
  const font=(s,b)=>`${b?700:400} ${s*K}px "Be Vietnam Pro",Arial,sans-serif`;
  const t=(s,x,o={})=>ops.push([s,x,y,o]);
@@ -616,8 +617,9 @@ function receipt(v){const K=RK,W=RW,M=5,R=W-M,F=2.9,L=F*1.4,shop=v.shop||{},ops=
  for(const x of wrap('Bằng chữ: '+words(v.total),R-M,F*.9)){t(x,M,{s:F*.9});y+=F*.9*1.4}
  if(v.note){y+=L*.2;for(const x of wrap('Ghi chú: '+v.note,R-M)){t(x,M);y+=L}}
  if(shop.foot){dash();center(shop.foot,F*.95)}
- const H=Math.ceil(y+8),e=document.createElement('canvas');e.width=W*K;e.height=H*K;e.className='rc';const c=e.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,e.width,e.height);c.fillStyle='#000';
+ const H=Math.ceil(y+FEED),e=document.createElement('canvas');e.width=W*K;e.height=H*K;e.className='rc';const c=e.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,e.width,e.height);c.fillStyle='#000';
  for(const[s,x,yy,o]of ops){if(o.dash){for(let d=M;d<R;d+=1.6)c.fillRect(d*K,yy*K,.9*K,.25*K);continue}c.font=font(o.s||F,o.b);c.textAlign=o.a||'left';c.fillText(s,x*K,yy*K)}
+ c.fillRect((W/2-.4)*K,(H-1)*K,.8*K,.3*K);
  return[e]}
 const b64=s=>Uint8Array.from(atob(s.split(',')[1]),c=>c.charCodeAt(0));
 function pdf(cs,sz){const w=+(({A4:210,A5:148}[sz]||RW)*72/25.4).toFixed(2),parts=[],off=[];let n=0;const add=x=>{parts.push(x);n+=x.length},obj=(i,...b)=>{off[i]=n;add(i+' 0 obj\n');b.forEach(add);add('\nendobj\n')};
