@@ -108,7 +108,8 @@ input[type=file]{padding:8px}
 .lst{max-height:210px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;font-size:14px}
 .lst li{padding:7px 12px;overflow-wrap:anywhere}.lst li+li{border-top:1px solid var(--line)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 16px}.kpis>div{background:var(--pink);border-radius:10px;padding:10px 14px}.kpis b{display:block;font-size:22px;line-height:1.25;overflow-wrap:anywhere}
-.no{color:var(--red)}
+.no{color:#b0121b}
+.warn{border:1px solid #b0121b;border-radius:10px;padding:10px 14px;margin:0 0 14px}.warn p{margin:0 0 8px}
 #kd{width:min(880px,calc(100vw - 20px))}#kd h3{font-size:17px;margin:22px 0 6px}
 .kl{max-height:340px;overflow-y:auto;border-top:1px solid var(--line)}.kl li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.kl .r{white-space:nowrap}
 .mrow{display:grid;grid-template-columns:64px minmax(0,1fr) 118px 56px;gap:8px;align-items:center;font-size:14px;padding:3px 0}.mrow .trk{background:var(--line);border-radius:4px;height:12px;overflow:hidden}.mrow i{display:block;height:100%;background:var(--act)}
@@ -205,7 +206,7 @@ input[type=file]{padding:8px}
 <dialog id="kd" aria-labelledby="kt"><div class="row" style="justify-content:space-between"><h2 id="kt" style="margin:0"></h2><button data-close>Đóng</button></div>
  <p class="soft" id="kinfo"></p>
  <div id="kbody">
- <div class="kpis" id="kstat"></div>
+ <div class="kpis" id="kstat"></div><div class="warn" id="ksame" hidden></div>
  <div class="row"><button class="go" id="kpay">Thu tiền</button><button id="knew">Lập đơn cho khách này</button><button id="kedit">Sửa thông tin</button><button id="kmerge">Gộp khách trùng</button></div>
  <div class="row" style="margin-top:8px"><span class="soft">Đối chiếu công nợ:</span><button data-st="A4">In A4</button><button data-st="58">In 58mm</button><button id="kpdf">Tải PDF</button></div>
  <form id="kef" hidden style="display:grid;gap:12px;margin-top:14px"><div class="two2"><label>Tên khách<input id="ken" autocomplete="off"></label><label>Số điện thoại<input id="kep" type="tel" autocomplete="off"></label></div><label>Địa chỉ<input id="kea" autocomplete="off"></label><label>Ghi chú riêng (không in ra)<input id="ket" autocomplete="off"></label><div class="row"><button class="go">Lưu</button><button type="button" id="kecl">Hủy</button></div></form>
@@ -222,6 +223,7 @@ input[type=file]{padding:8px}
  <div class="seg" role="group" aria-label="Cách trả" style="grid-template-columns:1fr 1fr;margin:0"><button type="button" data-pm="tm">Tiền mặt</button><button type="button" data-pm="ck">Chuyển khoản</button></div>
  <label>Ghi chú<input id="pno" autocomplete="off"></label>
  <label id="pnegl" style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="pneg" style="width:22px;min-height:22px;margin:0">Ghi giảm: sửa lần thu bị nhập nhầm</label>
+ <p id="pover" class="no" role="alert" style="margin:0;font-weight:600" hidden></p>
  <div class="row"><button class="go" id="pgo">Lưu</button><button type="button" data-close>Đóng</button></div></form></dialog>
 <dialog id="idl" aria-labelledby="idt"><h2 id="idt" style="margin:0 0 12px">Cài app lên điện thoại</h2><ol id="isteps"></ol><p class="soft">Nếu đang mở link trong Zalo hoặc Facebook, hãy mở bằng trình duyệt của điện thoại trước rồi mới làm các bước này.</p><div class="row"><button data-close>Đóng</button></div></dialog>
 <div id="toast" popover="manual" role="status"></div>
@@ -592,7 +594,7 @@ $('dv').onblur=()=>{$('dv').value=D.val};
 $('pv').oninput=()=>{D.paid=digits($('pv').value);calc()};
 $('pfull').onclick=()=>{D.paid='';$('pv').value='';calc()};
 $('pnone').onclick=()=>{D.paid='0';$('pv').value='0';calc()};
-$('cn').oninput=()=>{D.cust.name=$('cn').value;const c=custs.get(fold(D.cust.name.trim()));if(c&&!$('cp').value&&!$('ca').value){D.cust.phone=$('cp').value=c.phone;D.cust.addr=$('ca').value=c.addr}keep()};
+$('cn').oninput=()=>{D.cust.name=$('cn').value;const c=custs.get(fold(D.cust.name.trim()));if(c&&!c.dup&&!$('cp').value&&!$('ca').value){D.cust.phone=$('cp').value=c.phone;D.cust.addr=$('ca').value=c.addr}keep()};
 $('cp').oninput=()=>{D.cust.phone=$('cp').value;keep()};$('ca').oninput=()=>{D.cust.addr=$('ca').value;keep()};$('nt').oninput=()=>{D.note=$('nt').value;keep()};
 $('bopen').onclick=()=>go('hoa-don');
 function reset(){D=blank();drawD();drawP()}
@@ -601,11 +603,12 @@ $('bsave').onclick=async()=>{if(busy)return;if(!D.lines.length)return toast('Hó
  if(!ready.i)return toast('Đang tải dữ liệu, chờ một chút rồi bấm lại.');busy=true;$('bsave').disabled=true;
  /* nid giữ nguyên khi bấm lưu lại sau lỗi mạng, để không tạo trùng hóa đơn. */
  const was=D,id=D.id||(D.nid=D.nid||newId());keep();
- const v=await put('invoices/'+id,{cust:D.cust,lines:D.lines.map(l=>{const[n,f]=split(l);return{...l,qty:n,free:f,promo:promoOf(l)}}),mode:D.mode,val:D.val,note:D.note,paid:D.paid===''?undefined:num(D.paid)},{edit:!!D.id});kAt=0;busy=false;$('bsave').disabled=false;if(!v)return;if(D===was)reset();go('da-luu');show(v)};
+ const v=await put('invoices/'+id,{cust:D.cust,lines:D.lines.map(l=>{const[n,f]=split(l);return{...l,qty:n,free:f,promo:promoOf(l)}}),mode:D.mode,val:D.val,note:D.note,paid:D.paid===''?undefined:num(D.paid),rev:D.rev,sid:D.sid},{edit:!!D.id});kAt=0;busy=false;$('bsave').disabled=false;if(!v)return;if(D===was)reset();go('da-luu');show(v)};
 
 /* ---- đã lưu ---- */
 let custs=new Map;
-function drawI(){custs=new Map;for(const v of invs){const k=fold(v.cust.name.trim());if(k&&!custs.has(k))custs.set(k,v.cust)}
+/* dup: có nhiều khách cùng tên khác số điện thoại, không tự điền để khỏi ghi nợ nhầm người. */
+function drawI(){custs=new Map;for(const v of invs){const k=fold(v.cust.name.trim()),o=custs.get(k),so=s=>s.replace(/\D/g,'').replace(/^84/,'0');if(!k)continue;if(!o)custs.set(k,{...v.cust});else if(v.cust.phone&&o.phone&&so(v.cust.phone)!==so(o.phone))o.dup=true}
  $('custs').innerHTML=[...custs.values()].map(c=>`<option value="${esc(c.name)}">${esc(c.phone)}</option>`).join('');
  const q=$('iq').value.trim(),r=invs.filter(v=>hit(v.code+' '+v.cust.name+' '+v.cust.phone+' '+day(v.createdAt)+' '+v.by,q));
  $('icnt').textContent=r.length?r.length+' hóa đơn, tổng '+vnd(r.reduce((a,v)=>a+v.total,0))+(more?' (500 hóa đơn gần nhất, đơn cũ hơn xem trong Google Sheets)':''):'';
@@ -693,7 +696,7 @@ $('vprint').onclick=async()=>{$('psize').textContent=size==='58'?`@page{margin:0
 document.querySelectorAll('[data-size]').forEach(b=>b.onclick=()=>{size=b.dataset.size;mem.set('size',size);show(cur)});
 $('vpdf').onclick=()=>save(cur.code+'-'+size+'.pdf',pdf(sheets,size));
 $('vimg').onclick=async()=>{for(let i=0;i<sheets.length;i++)save(cur.code+(sheets.length>1?'-trang'+(i+1):'')+'.png',new Blob([b64(sheets[i].toDataURL('image/png'))]))};
-function load(v,asNew){const o=D,c=JSON.parse(JSON.stringify(v));D={id:asNew?null:c.id,code:asNew?null:c.code,createdAt:asNew?null:c.createdAt,cust:c.cust,mode:c.mode,val:c.val,note:c.note,paid:!asNew&&c.paid!==undefined&&c.paid<c.total?String(c.paid):'',gift:c.lines.find(l=>l.pid&&l.gift)?.gift||'off',
+function load(v,asNew){const o=D,c=JSON.parse(JSON.stringify(v));D={id:asNew?null:c.id,code:asNew?null:c.code,createdAt:asNew?null:c.createdAt,cust:c.cust,mode:c.mode,val:c.val,note:c.note,paid:!asNew&&c.paid!==undefined&&c.paid<c.total?String(c.paid):'',rev:asNew?undefined:c.rev||0,sid:newId(),gift:c.lines.find(l=>l.pid&&l.gift)?.gift||'off',
  /* Đơn lưu số tính tiền và số tặng riêng: ghép lại thành số khách đặt để sửa. Đơn cũ chưa có hàng tặng thì giữ nguyên. */
  lines:c.lines.map(({free,...l})=>({...l,gift:l.gift||'off',qty:l.gift==='in'?l.qty+(free||0):l.qty}))};$('view').close();drawD();drawP();go('hoa-don');if(o.lines.length)toast('Đã thay hóa đơn đang soạn dở',()=>{D=o;drawD();drawP()})}
 $('vedit').onclick=()=>load(cur);$('vcopy').onclick=()=>load(cur,true);
@@ -713,7 +716,8 @@ function drawK(){const no=K.filter(c=>c.debt>0);$('kno').textContent=vnd(no.redu
  const q=$('kq').value.trim(),s=$('ksort').value,by={debt:(a,b)=>b.debt-a.debt||b.last-a.last,month:(a,b)=>b.month-a.month||b.buy-a.buy,buy:(a,b)=>b.buy-a.buy,last:(a,b)=>b.last-a.last,name:(a,b)=>a.name.localeCompare(b.name,'vi')}[s];
  const r=K.filter(c=>(kf==='all'||c.debt>0)&&hit(c.name+' '+c.phone+' '+c.addr,q)).sort(by);
  $('kcnt').textContent=r.length?r.length+' khách':'';
- $('klist').innerHTML=r.map(c=>`<li class="it"><button class="open" data-k="${esc(c.key)}"><b>${esc(c.name)}</b><br><span class="soft">${[c.phone,c.n+' đơn',c.last&&'mua gần nhất '+day(c.last)].filter(Boolean).map(esc).join(', ')}</span></button><span class="pr">${left(c)}<small>Tháng này ${vnd(c.month)}, tổng ${vnd(c.buy)}</small></span><button class="add" data-k="${esc(c.key)}">Xem</button></li>`).join('')
+ const ten={};for(const c of K)if(!c.rieng){const k=fold(c.name.trim());ten[k]=(ten[k]||0)+1}
+ $('klist').innerHTML=r.map(c=>`<li class="it"><button class="open" data-k="${esc(c.key)}"><b>${esc(c.name)}</b><br><span class="soft">${[c.phone,c.n+' đơn',c.last&&'mua gần nhất '+day(c.last)].filter(Boolean).map(esc).join(', ')}</span>${!c.rieng&&ten[fold(c.name.trim())]>1?'<br><span class="soft no">Có khách trùng tên, bấm Xem để kiểm tra</span>':''}</button><span class="pr">${left(c)}<small>Tháng này ${vnd(c.month)}, tổng ${vnd(c.buy)}</small></span><button class="add" data-k="${esc(c.key)}">Xem</button></li>`).join('')
   ||`<li class="empty"><p>${K.length?'Không có khách nào khớp.':'Chưa có khách nào. Khách có tên hoặc số điện thoại trên hóa đơn sẽ hiện ở đây.'}</p></li>`}
 $('kq').oninput=drawK;$('ksort').onchange=drawK;
 document.querySelectorAll('[data-kf]').forEach(b=>b.onclick=()=>{kf=b.dataset.kf;drawK()});
@@ -722,6 +726,7 @@ async function openK(key){const r=await ask('customer',{key});if(!r)return;C=r;d
 const state=o=>o.left<=0?'Đã trả đủ':o.left>=o.total?'Chưa trả':'Còn nợ '+vnd(o.left);
 function drawC(){const c=C;$('kt').textContent=c.name;$('kinfo').textContent=[c.phone&&'ĐT: '+c.phone,c.addr&&'Đ/c: '+c.addr,c.note&&'Ghi chú: '+c.note].filter(Boolean).join('  ·  ');
  $('kstat').innerHTML=[[c.debt<0?'Khách trả dư':'Còn nợ',vnd(Math.abs(c.debt)),c.debt>0],['Tổng đã mua',vnd(c.buy)],['Số hóa đơn',c.n],['Mua gần nhất',c.last?day(c.last):'']].map(([a,b,r])=>`<div><span class="soft">${a}</span><b${r?' class="no"':''}>${esc(b)}</b></div>`).join('');
+ $('ksame').hidden=!c.same?.length;$('ksame').innerHTML=c.same?.length?`<p><b>Có khách khác cùng tên.</b> Nếu là cùng một người thì gộp lại để nợ được cộng chung.</p><ul class="kl">${c.same.map(k=>`<li><span>${esc(k.name)}${k.phone?', '+esc(k.phone):', không có số điện thoại'}<br><span class="soft">${k.n} đơn, ${k.debt>0?'nợ '+vnd(k.debt):k.debt<0?'trả dư '+vnd(-k.debt):'hết nợ'}</span></span><button data-same="${esc(k.key)}">Cùng người, gộp</button></li>`).join('')}</ul><button class="bare" data-same="${esc(c.key)}">Là người khác, không hỏi nữa</button>`:'';
  $('kinv').innerHTML=c.invoices.map(o=>`<li><span><b>${esc(o.code)}</b>, ${day(o.t)}<br><span class="soft${o.left>0?' no':''}">${state(o)}</span></span><span class="r">${vnd(o.total)}${o.v?` <button class="bare" data-o="${esc(o.id)}">Xem</button>`:''}</span></li>`).join('')||'<li class="soft">Chưa có hóa đơn.</li>';
  $('kpays').innerHTML=c.pays.map(p=>`<li><span>${day(p.t)} ${clock(p.t)}, ${esc(p.method)}${p.note?', '+esc(p.note):''}<br><span class="soft">${esc(p.by)} ghi</span></span><b class="r">${p.amount<0?'Ghi giảm '+vnd(-p.amount):vnd(p.amount)}</b></li>`).join('')||'<li class="soft">Chưa thu lần nào. Tiền khách trả lúc mua đã tính trong từng hóa đơn.</li>';
  const d=new Date,ms=[];for(let i=11;i>=0;i--){const a=new Date(d.getFullYear(),d.getMonth()-i,1),b=new Date(d.getFullYear(),d.getMonth()-i+1,1),l=c.invoices.filter(o=>o.t>=a&&o.t<b);ms.push([p2(a.getMonth()+1)+'/'+a.getFullYear(),l.reduce((x,o)=>x+o.total,0),l.length])}
@@ -729,6 +734,9 @@ function drawC(){const c=C;$('kt').textContent=c.name;$('kinfo').textContent=[c.
  $('kprod').innerHTML=c.products.length?`<table class="tb"><thead><tr><th>Món</th><th>ĐVT</th><th class="r">Đã mua</th><th class="r">Số lần</th><th class="r">Tiền</th><th class="r">Giá gần nhất</th><th>Lần cuối</th></tr></thead><tbody>${c.products.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.unit)}</td><td class="r">${fmt(p.qty)}${p.free?`<br><span class="soft">tặng ${fmt(p.free)}</span>`:''}</td><td class="r">${p.times}</td><td class="r">${fmt(p.amount)}</td><td class="r">${fmt(p.price)}</td><td>${day(p.last)}</td></tr>`).join('')}</tbody></table>`:'<p class="soft">Chưa có.</p>';
  $('kal').innerHTML=c.alias.length?'<p style="margin:8px 0 4px">Đang gộp vào khách này:</p><ul class="kl">'+c.alias.map(a=>`<li><span>${esc(a.label)}</span><button class="bare" data-un="${esc(a.key)}">Tách ra</button></li>`).join('')+'</ul>':''}
 $('kinv').onclick=e=>{const b=e.target.closest('[data-o]');if(b){const o=C.invoices.find(x=>x.id===b.dataset.o);if(o?.v)show(o.v)}};
+/* Gộp thì giữ khách có số điện thoại làm khách chính. Gộp vào chính mình nghĩa là xác nhận khách riêng. */
+$('ksame').onclick=async e=>{const b=e.target.closest('[data-same]');if(!b||busy)return;const k=b.dataset.same,me1=C.key;let from=k,to=me1;if(k!==me1&&k[0]==='p'&&me1[0]!=='p'){from=me1;to=k}
+ busy=true;const r=await call('mergeCustomer',{from,to});busy=false;if(!r)return;toast(k===me1?'Đã ghi nhận là khách riêng':'Đã gộp. Muốn tách lại thì vào Gộp khách trùng.');kAt=0;await openK(to);loadK(true)};
 const kAgain=async()=>{kAt=0;if(C)await openK(C.key);loadK(true)};
 $('kedit').onclick=()=>{const f=$('kef');f.hidden=!f.hidden;$('kmg').hidden=true;if(!f.hidden){$('ken').value=C.name;$('kep').value=C.phone;$('kea').value=C.addr;$('ket').value=C.note;$('ken').focus()}};
 $('kecl').onclick=()=>{$('kef').hidden=true};
@@ -743,12 +751,16 @@ $('knew').onclick=()=>{const o=D;D=blank();D.cust={name:C.name,phone:C.phone,add
 
 /* Thu tiền. Mã lần thu giữ nguyên khi bấm lưu lại sau lỗi mạng, để không ghi trùng. */
 function openPay(o){P={...o,id:newId(),method:'tm'};$('payinfo').innerHTML=`Khách: <b>${esc(o.name||'')}</b><br>${o.debt>0?'Đang nợ: <b class="no">'+vnd(o.debt)+'</b>':o.debt<0?'Đang trả dư: '+vnd(-o.debt):'Khách đã hết nợ.'}`;
- $('pam').value='';$('pno').value='';$('pneg').checked=false;$('pall').hidden=!(o.debt>0);$('pall').textContent='Thu hết '+vnd(o.debt);drawPm();$('payd').showModal();$('pam').focus()}
+ $('pam').value='';$('pno').value='';$('pneg').checked=false;noOver();$('pall').hidden=!(o.debt>0);$('pall').textContent='Thu hết '+vnd(o.debt);drawPm();$('payd').showModal();$('pam').focus()}
 const drawPm=()=>document.querySelectorAll('[data-pm]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pm===P.method));
 document.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>{P.method=b.dataset.pm;drawPm()});
-$('pall').onclick=()=>{$('pam').value=fmt(P.debt);$('pneg').checked=false};
+/* Thu nhiều hơn số nợ thì phải bấm lần thứ hai. Đổi số tiền là hỏi lại từ đầu. */
+function noOver(){if(P)P.over=false;$('pover').hidden=true;$('pgo').textContent='Lưu'}
+$('pam').addEventListener('input',noOver);$('pneg').onchange=noOver;
+$('pall').onclick=()=>{$('pam').value=fmt(P.debt);$('pneg').checked=false;noOver()};
 $('payf').onsubmit=async e=>{e.preventDefault();if(busy||!P)return;const n=num($('pam').value);if(!n)return toast('Hãy nhập số tiền thu.');
- busy=true;$('pgo').disabled=true;const r=await call('pay',{id:P.id,inv:P.inv,key:P.key,amount:$('pneg').checked?-n:n,method:P.method,note:$('pno').value.trim()});busy=false;$('pgo').disabled=false;if(!r)return;
+ const no=Math.max(0,P.debt);if(!$('pneg').checked&&n>no&&!P.over){P.over=true;$('pover').textContent=`Khách ${no?'chỉ nợ '+vnd(no):'không còn nợ'}, bạn đang thu ${vnd(n)}, dư ${vnd(n-no)}. Kiểm tra lại số tiền.`;$('pover').hidden=false;$('pgo').textContent='Vẫn lưu '+vnd(n);return}
+ busy=true;$('pgo').disabled=true;const r=await call('pay',{id:P.id,inv:P.inv,key:P.key,amount:$('pneg').checked?-n:n,over:!!P.over,method:P.method,note:$('pno').value.trim()});busy=false;$('pgo').disabled=false;if(!r)return;
  $('payd').close();toast(($('pneg').checked?'Đã ghi giảm ':'Đã thu ')+vnd(n)+'. '+(r.debt>0?'Còn nợ '+vnd(r.debt):r.debt<0?'Trả dư '+vnd(-r.debt):'Đã hết nợ'));
  kAt=0;if($('kd').open&&C)openK(C.key);if(view==='khach')loadK(true)};
 $('kpay').onclick=()=>openPay({key:C.key,name:C.name,debt:C.debt});
@@ -798,7 +810,7 @@ function stmt58(c){const K2=RK,W=RW,M=5,R=W-M,F=2.9,L=F*1.4,sh=shop||{},ops=[],m
  const H=Math.ceil(y+FEED),e=document.createElement('canvas');e.width=W*K2;e.height=H*K2;e.className='rc';const g=e.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,e.width,e.height);g.fillStyle='#000';
  for(const[s,x,yy,o]of ops){if(o.dash){for(let d=M;d<R;d+=1.6)g.fillRect(d*K2,yy*K2,.9*K2,.25*K2);continue}g.font=font(o.s||F,o.b);g.textAlign=o.a||'left';g.fillText(s,x*K2,yy*K2)}
  g.fillRect((W/2-.4)*K2,(H-1)*K2,.8*K2,.3*K2);return[e]}
-async function printSt(sz,asPdf){try{await Promise.race([document.fonts.load('700 30px "Be Vietnam Pro"','Đối ữ'),wait(3000)])}catch{}
+async function printSt(sz,asPdf){try{await Promise.race([Promise.all([400,700].map(w=>document.fonts.load(w+' 30px "Be Vietnam Pro"','Đối chiếu công nợ ữ'))),wait(4000)])}catch{}
  const cs=sz==='58'?stmt58(C):stmtA4(C),nm='Cong-no-'+fold(C.name).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-'+day(Date.now()).split('/').reverse().join('');
  if(asPdf)return save(nm+'.pdf',pdf(cs,sz));
  $('psize').textContent=sz==='58'?`@page{margin:0}#printer img{width:100%;max-width:${RW}mm;break-after:auto}`:'@page{size:A4;margin:0}';
